@@ -43,3 +43,26 @@ jobs:
           git clone --mirror "https://x-access-token:${SRC_TOKEN}@github.com/${{ github.repository }}.git" src
           cd src
           git push --mirror "https://x-access-token:${DST_TOKEN}@github.com/jtl777/${REPO}.git"
+
+      - name: Telegram notify
+        if: always()
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STATUS: ${{ job.status }}
+          REPO: ${{ github.event.repository.name }}
+          REF: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          MSG: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ] && { echo "Chua cau hinh Telegram"; exit 0; }
+          if [ "$STATUS" = "success" ]; then ICON="✅ Đã cập nhật"; else ICON="❌ Lỗi đồng bộ"; fi
+          TEXT="$ICON jtl777/$REPO
+          Nhánh: $REF
+          Người push: $ACTOR
+          Commit: ${MSG:0:200}
+          $RUN_URL"
+          curl -s -X POST "https://api.telegram.org/bot$TG_TOKEN/sendMessage" \
+            --data-urlencode "chat_id=$TG_CHAT" --data-urlencode "text=$TEXT" \
+            -d disable_web_page_preview=true >/dev/null
